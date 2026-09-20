@@ -62,8 +62,9 @@ Add the rest by hand — **New**, Key, Text, **Add**:
 
 Pick **@mk2** in the **Table** list.
 
-**Search ▸ Scan for Text…** (Ctrl+Shift+R) lists text-like regions. Selecting
-a row jumps to it. A region is a rough area, not a block.
+**Search ▸ Scan for Text…** (Ctrl+Shift+R) lists text-like regions and how
+their strings end: an **End token**, or a **Length prefix** with the bytes of
+header in front of it. Selecting a row jumps to it.
 
 ![The Scan window](images/03-scan.png)
 
@@ -89,7 +90,7 @@ In the **Hex** tab, drag-select `$8646`–`$86A5`: from the three bytes before
 No `00` in here, so it is one string. On the Reading bar set **Ends at** to
 **Length prefix**, **Prefix** 1.
 
-![Length prefix, no skips yet](images/04-block-length-prefix.png)
+![Length prefix, no header yet](images/04-block-length-prefix.png)
 
 Each record is two position bytes, a length byte, then text:
 
@@ -99,18 +100,23 @@ pos     len  FINISH HIM!
 ```
 
 > The two bytes before each length are where on screen the game draws the
-> string. They are not text, so the block has to skip them; left in, the first
-> one is read as a length and every string after it is cut wrong, as above.
+> string. They are not text, so the block has to step over them; left in, the
+> first one is read as a length and every string after it is cut wrong, as
+> above.
 
-Open **Skips** on the Reading bar and add a range over each pair:
-`8646>8648`, `8654>8656`, `8662>8664`, `8675>8677`, `8687>8689`, `868E>8690`,
-`8699>869B`.
+Set **Header** to 2.
 
 ![Finishes, read correctly](images/04-finishes-strings.png)
 
 **Original** is the text when the block was made; **Translation** is what the
 bytes say now. Writing is **slotted**: each string keeps its address and its
 own room.
+
+Ctrl+1, Ctrl+2 and Ctrl+3 show the block as **Hex**, **Text** and **Strings**.
+
+| Hex | Text | Strings |
+|:-:|:-:|:-:|
+| [![Finishes in Hex](images/04-view-hex.png)](images/04-view-hex.png) | [![Finishes in Text](images/04-view-text.png)](images/04-view-text.png) | [![Finishes in Strings](images/04-view-strings.png)](images/04-view-strings.png) |
 
 ## 5. A Pointers block: Fighter names
 
@@ -122,55 +128,33 @@ Select the ROM in the Files panel, go to `$8DE0`, select `$8E02`–`$8E4D`.
 
 ![Fighter names as a range](images/05-names-range.png)
 
-**Search ▸ Find Pointers…** (Ctrl+Shift+P). Set **Offset from** and **Offset
-to** to `4000`: the text is in bank 2, so file offset = pointer + `$4000`.
+**Search ▸ Find Pointers…** (Ctrl+Shift+P), with the offsets left at 0.
 
 ![Find Pointers: what to try](images/05-find-pointers-setup.png)
 
-Take the first row with **Use as Pointer Table**.
+Take the first row with **Use as Pointer Table**: 2-byte Game Boy pointers at
+`$8DE9`. The names are in bank 2, which the game sees at `$4000`, so the
+pointer to `$8E02` holds `$4E02`.
 
 ![Find Pointers: the results](images/05-find-pointers-results.png)
 
-Set **Bound** to `8E4E`, the first byte after the names.
-
 ![Fighter names as a pointer table](images/05-names-pointers.png)
 
-Writing is now **packed**: strings share the room up to the bound, and
-pointers are rewritten.
+Writing is now **packed**: strings share the room up to **Bound** — by default
+the end of the names — and pointers are rewritten.
 
-## 6. Hex, Text and Strings
+The same three views, Strings with **Panels ▸ Hex** open:
 
-Ctrl+1, Ctrl+2, Ctrl+3.
+| Hex | Text | Strings |
+|:-:|:-:|:-:|
+| [![The names in Hex](images/05-view-hex.png)](images/05-view-hex.png) | [![The names in Text](images/05-view-text.png)](images/05-view-text.png) | [![Strings with the Hex panel](images/05-view-strings.png)](images/05-view-strings.png) |
 
-**Finishes — Hex**
+In Hex, **Show as Pointers** shows the pointer table instead of the strings it
+points to.
 
-![Finishes in Hex](images/06-finishes-hex.png)
+![The pointer table in Hex](images/05-view-hex-pointers.png)
 
-**Finishes — Text**
-
-![Finishes in Text](images/06-finishes-text.png)
-
-**Finishes — Strings**
-
-![Finishes in Strings](images/06-finishes-strings.png)
-
-**Fighter names — Hex, Show as Pointers**
-
-![The pointer table in Hex](images/06-names-hex-pointers.png)
-
-**Fighter names — Hex, Show as Strings**
-
-![The names in Hex](images/06-names-hex-strings.png)
-
-**Fighter names — Text**
-
-![The names in Text](images/06-names-text.png)
-
-**Fighter names — Strings, with Panels ▸ Hex**
-
-![Strings with the Hex panel](images/06-names-strings-hex-panel.png)
-
-## 7. Build `mk2-translated.tbl`
+## 6. Build `mk2-translated.tbl`
 
 The font has 26 letter tiles, so Cyrillic reuses the Latin codes. Lookalikes
 keep their code; the other 14 are reassigned.
@@ -200,34 +184,38 @@ key `41`, all Cyrillic:
 АВСДЕФГНІЙКЛМИОРЧЯБТПЖШЇУЗ
 ```
 
-![Fill with a custom run](images/07-fill-cyrillic.png)
+![Fill with a custom run](images/06-fill-cyrillic.png)
 
 Add digits, punctuation and `[end]` as in step 2. **Save**.
 
-![mk2-translated.tbl](images/07-table-translated.png)
+![mk2-translated.tbl](images/06-table-translated.png)
 
-## 8. Redraw the font
+## 7. Redraw the font
 
 mapchar does not edit graphics. Until the font is redrawn, the game draws
 `ДОБИЙ ЙОГО!` as `DOSNJ JOGO!`.
 
-1. Find the font in a tile editor (celPix, YY-CHR) as Game Boy 2bpp, or in an
-   emulator's VRAM viewer.
-2. This ROM's graphics are RNC-packed (29 `RNC` `02` streams), and no plain
-   font turns up: unpack the stream, edit, repack to the same size or smaller.
-3. Finishes and Fighter names are drawn by different routines; check both.
+1. The font is not plain tiles in the ROM: the graphics are RNC-packed (29
+   `RNC` `02` streams). **View ▸ Decompressed View…** (Ctrl+Shift+D), then
+   **Structures ▸ Find All**, lists them. It is the stream at `$AC54` — 1,951
+   bytes packed, 3,056 unpacked: 191 Game Boy 2bpp tiles, a blank, `0`–`9`,
+   then `A`–`Z`.
+2. Unpack that stream, edit it in a tile editor (celPix, YY-CHR), and repack
+   it to 1,951 bytes or fewer.
+3. Finishes and Fighter names are drawn by different routines; check both on
+   screen.
 4. Redraw 14 tiles: `D F G J L N Q R S U V W X Z` →
    `Д Ф Г Й Л И Ч Я Б П Ж Ш Ї З`.
 5. Every untranslated string shares the font and turns to gibberish.
 
-## 9. Translate the strings
+## 8. Translate the strings
 
 Open **Finishes** and set **Table** to **@mk2-translated**.
 
-![Finishes through the translated table](images/09-finishes-new-table.png)
+![Finishes through the translated table](images/08-finishes-new-table.png)
 
-The bytes are unchanged; they now decode as Cyrillic, so every string reads
-as *edited*.
+The bytes are unchanged, so every string is still *untouched*; they only
+decode as Cyrillic now.
 
 Double-click a **Translation** cell and type. Enter commits and moves on.
 
@@ -243,9 +231,9 @@ Double-click a **Translation** cell and type. Enter commits and moves on.
 
 A text longer than its slot is refused — `НІЧИЯ` for `DRAW`:
 
-![A refused edit](images/09-finishes-refused.png)
+![A refused edit](images/08-finishes-refused.png)
 
-![Finishes, translated](images/09-finishes-translated.png)
+![Finishes, translated](images/08-finishes-translated.png)
 
 Do the same for **Fighter names**, keeping each `[end]`:
 
@@ -260,17 +248,19 @@ Do the same for **Fighter names**, keeping each `[end]`:
 
 Packed strings share room: shorten some first, then `ДЖАКС` and `ДЖЕЙД` fit.
 
-![Fighter names, translated](images/09-names-translated.png)
+![Fighter names, translated](images/08-names-translated.png)
 
-## 10. Write the ROM
+## 9. Write the ROM
 
 **File ▸ Write All** (Ctrl+Shift+W), then **File ▸ Save Project** (Ctrl+S).
 
-![After Write All](images/10-written.png)
+![After Write All](images/09-written.png)
 
 Through `mk2`, the ROM shows what was written — moved names, rewritten
 pointers:
 
-![The ROM after writing](images/10-rom-after.png)
+![The ROM after writing](images/09-rom-after.png)
 
 Test in an emulator.
+
+Next: [Advanced Pointers](Advanced-Pointers).
